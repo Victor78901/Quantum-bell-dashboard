@@ -1,44 +1,37 @@
-from flask import Flask, render_template, request
+from qiskit import QuantumCircuit
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
 
-app = Flask(__name__)
 
-@app.route('/')
-def home():
-    # Renders the initial empty HTML calculator interface page
-    return render_template('index.html', result=None, error=None)
+def build_bell_circuit():
+    qc = QuantumCircuit(2, 2)
+    qc.h(0)
+    qc.cx(0, 1)
+    qc.measure([0, 1], [0, 1])
+    return qc
 
-@app.route('/calculate', methods=['POST'])
-def calculate():
-    try:
-        # 1. Capture user inputs sent from the HTML frontend form
-        num1 = float(request.form['num1'])
-        operator = request.form['operator']
-        num2 = float(request.form['num2'])
 
-        # 2. Mathematical processing logic
-        if operator == '+':
-            result = num1 + num2
-        elif operator == '-':
-            result = num1 - num2
-        elif operator == '*':
-            result = num1 * num2
-        elif operator == '/':
-            if num2 == 0:
-                return render_template('index.html', error="❌ Cannot divide by zero!", num1=num1, num2=num2, operator=operator)
-            result = num1 / num2
-        else:
-            return render_template('index.html', error="❌ Invalid Operator", num1=num1, num2=num2, operator=operator)
+def run_circuit(qc, shots=1000):
+    simulator = AerSimulator()
+    job = simulator.run(qc, shots=shots)
+    result = job.result()
+    return result.get_counts()
 
-        # Simplify trailing decimal values cleanly (e.g., 5.0 displays as 5)
-        if result.is_integer():
-            result = int(result)
 
-        # 3. Send the computed answer back to the HTML page view
-        return render_template('index.html', result=result, num1=num1, num2=num2, operator=operator)
+def main():
+    qc = build_bell_circuit()
+    print("Quantum Circuit:")
+    print(qc.draw())
 
-    except ValueError:
-        return render_template('index.html', error="❌ Please enter valid numeric values.")
+    counts = run_circuit(qc, shots=1000)
+    print("\nMeasurement results:", counts)
+
+    fig = plot_histogram(counts)
+    fig.suptitle('Bell State Measurement Histogram')
+    plt.tight_layout()
+    plt.show()
+
 
 if __name__ == '__main__':
-    # Launches the local web application server engine
-    app.run(debug=True)
+    main()
